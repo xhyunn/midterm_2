@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Academic Loop — Notion UI (Design Dept • Pretty Result)</title>
+<style>
+:root{
+  --desk:#e9ecf3; --bezel:#0f1115; --screen-off:#000; --screen-on:#0b0d12;
+  --ink:#1f2328; --sub:#6b7280; --ui:#f6f7f9; --divider:#e6e7eb;
+  --accent:#3b82f6; --accent-2:#10b981; --danger:#ef4444; --success:#22c55e;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;font-family:ui-sans-serif,system-ui,Apple SD Gothic Neo,Noto Sans KR,Inter,Arial;background:var(--desk);}
+
+.scene{min-height:100svh;display:grid;place-items:center;}
+.monitor{width:min(1100px,92vw);aspect-ratio:16/9.7;background:var(--bezel);
+  border-radius:24px;position:relative;box-shadow:0 18px 60px rgba(15,17,21,.35);}
+.screen{position:absolute;inset:14px;border-radius:16px;overflow:hidden;
+  background:var(--screen-off);transition:background .6s ease;}
+.monitor.on .screen{background:var(--screen-on);}
+.led{position:absolute;bottom:10px;left:50%;transform:translateX(-50%);
+  width:9px;height:9px;border-radius:50%;background:#ff3b30;
+  box-shadow:0 0 8px #ff3b30aa;transition:.3s;}
+.monitor.on .led{background:#18ff62;box-shadow:0 0 12px #18ff62cc;}
+.stand{position:absolute;left:50%;transform:translateX(-50%);
+  bottom:-18px;width:160px;height:12px;background:#b9bfc9;border-radius:12px;}
+
+.power-overlay{position:absolute;inset:0;display:grid;place-items:center;
+  background:rgba(0,0,0,.8);color:#fff;text-align:center;z-index:20;}
+.btn{background:#3b82f6;color:#fff;border:1px solid #3b82f6;padding:12px 18px;
+  border-radius:12px;font-weight:800;cursor:pointer;transition:transform .12s,box-shadow .2s,background .2s}
+.btn:hover{transform:translateY(-2px);box-shadow:0 10px 28px rgba(59,130,246,.35)}
+.hidden{display:none!important;}
+
+.app{position:absolute;inset:14px;border-radius:12px;overflow:hidden;
+  background:var(--ui);display:grid;
+  grid-template-columns:240px 1fr;grid-template-rows:48px 1fr;
+  grid-template-areas:"topbar topbar" "sidebar page";
+  opacity:0;transform:scale(.97);transition:opacity .5s,transform .5s;}
+.monitor.on .app{opacity:1;transform:scale(1);}
+
+/* Topbar */
+.topbar{grid-area:topbar;background:#fff;border-bottom:1px solid var(--divider);
+  display:flex;align-items:center;gap:8px;padding:0 16px;}
+.crumb{font-size:14px;color:#374151;}
+.crumb b{color:#111;}
+.pill{margin-left:auto;background:#3b82f6;color:#fff;padding:5px 10px;border-radius:999px;font-size:12px;font-weight:700;}
+
+/* Sidebar */
+.sidebar{grid-area:sidebar;background:#fafbfc;border-right:1px solid var(--divider);
+  padding:14px 10px;overflow:auto;}
+.sb-sec{font-size:12px;color:#9aa1ab;margin:10px 8px 6px;}
+.sb-item{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:8px;color:#374151;}
+.sb-item.active{background:#eef2f7;border:1px solid var(--divider);}
+.dot{width:8px;height:8px;border-radius:50%;background:#cfd6de;}
+
+/* Page */
+.page{grid-area:page;background:#fff;overflow:auto;}
+.page-inner{max-width:800px;margin:20px auto;padding:0 24px 80px;}
+.title{font-size:26px;font-weight:800;margin-bottom:6px;}
+.caption{color:#6b7280;font-size:13px;margin-bottom:12px;}
+.tasks{display:flex;flex-direction:column;gap:8px;}
+.todo{background:#fff;border:1px solid var(--divider);border-radius:10px;
+  padding:10px 12px;cursor:pointer;animation:pop .16s ease both;box-shadow:0 6px 18px rgba(0,0,0,.04)}
+.todo .text{color:#111;font-weight:600;}
+.todo .meta{color:#6b7280;font-size:12px;}
+@keyframes pop{from{opacity:0;transform:translateY(6px);}to{opacity:1;transform:none;}}
+.vanish{animation:vanish .2s cubic-bezier(.25,1,.5,1) both;}
+@keyframes vanish{to{opacity:0;transform:translateY(-6px) scale(.96);}}
+
+/* Dark mode during exam */
+.app.dark{background:#0e1116;}
+.app.dark .topbar{background:#0b0f14;border-color:#1f2937;}
+.app.dark .crumb,.app.dark .crumb b{color:#e5e7eb;}
+.app.dark .sidebar{background:#0c1015;border-color:#1f2937;color:#e5e7eb;}
+.app.dark .page{background:#0e1116;}
+.app.dark .title{color:#f3f4f6;}
+.app.dark .caption{color:#94a3b8;}
+.app.dark .todo{background:#111827;border-color:#1f2937;}
+.app.dark .todo .text{color:#f3f4f6;}
+.app.dark .todo .meta{color:#9ca3af;}
+
+/* Exam popup */
+.exam-popup{position:absolute;inset:14px;display:grid;place-items:center;
+  background:rgba(0,0,0,.6);border-radius:12px;z-index:40;}
+.exam-card{background:#0b0f14;color:#fff;padding:22px 30px;border-radius:16px;
+  border:1px solid #1f2937;text-align:center;animation:examPop .3s ease both;}
+@keyframes examPop{from{opacity:0;transform:translateY(8px);}to{opacity:1;transform:none;}}
+
+/* ===== 🎨 Redesigned Result Overlays ===== */
+.grade,.success{
+  position:absolute;inset:14px;display:grid;place-items:center;
+  backdrop-filter:blur(14px) brightness(0.85);
+  border-radius:16px;z-index:80;
+  animation:fadeIn .6s cubic-bezier(.25,1,.5,1) both;
+}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+
+.card{
+  position:relative;
+  text-align:center;
+  padding:40px 30px 46px;
+  border-radius:20px;
+  overflow:hidden;
+  box-shadow:0 20px 80px rgba(0,0,0,.55);
+  background:rgba(255,255,255,0.04);
+  border:1px solid rgba(255,255,255,.1);
+}
+.card::before{
+  content:"";
+  position:absolute;inset:-2px;
+  background:linear-gradient(160deg,rgba(255,255,255,.1),transparent 40%);
+  border-radius:inherit;
+  z-index:-1;
+}
+.card h3{margin-top:10px;font-size:20px;font-weight:800;letter-spacing:-.01em;color:#e5e7eb;}
+.card p{color:#cbd5e1;font-size:14px;margin:6px 0 16px;}
+
+.btn{
+  background:rgba(255,255,255,.1);
+  color:#fff;
+  border:1px solid rgba(255,255,255,.2);
+  padding:10px 18px;
+  border-radius:12px;
+  cursor:pointer;
+  font-weight:800;
+  transition:all .2s;
+}
+.btn:hover{background:rgba(255,255,255,.25);transform:translateY(-2px);}
+
+/* FAIL styling */
+.grade{
+  background:radial-gradient(100% 100% at 50% 0%,rgba(60,0,0,.65),rgba(0,0,0,.9));
+  color:#fff;
+}
+.grade .card{
+  background:rgba(40,0,0,.6);
+  border:1px solid rgba(239,68,68,.4);
+  box-shadow:0 0 60px rgba(239,68,68,.25);
+}
+.bigF{
+  font-size:96px;font-weight:900;letter-spacing:-.04em;
+  background:linear-gradient(0deg,#ef4444 0%,#f87171 80%);
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+  text-shadow:0 0 18px rgba(239,68,68,.35);
+  animation:fPulse 2.2s infinite ease-in-out;
+}
+@keyframes fPulse{
+  0%,100%{text-shadow:0 0 18px rgba(239,68,68,.35);}
+  50%{text-shadow:0 0 30px rgba(239,68,68,.7);}
+}
+
+/* SUCCESS styling */
+.success{
+  background:radial-gradient(100% 100% at 50% 0%,rgba(10,40,0,.6),rgba(0,0,0,.85));
+  color:#fff;
+}
+.success .card{
+  background:rgba(20,40,20,.6);
+  border:1px solid rgba(34,197,94,.3);
+  box-shadow:0 0 60px rgba(34,197,94,.25);
+}
+.bigS{
+  font-size:86px;font-weight:900;letter-spacing:-.04em;
+  background:linear-gradient(180deg,#86efac 0%,#22c55e 80%);
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+  text-shadow:0 0 18px rgba(34,197,94,.45);
+  animation:sGlow 3s infinite ease-in-out;
+}
+@keyframes sGlow{
+  0%,100%{text-shadow:0 0 18px rgba(34,197,94,.45);}
+  50%{text-shadow:0 0 30px rgba(34,197,94,.8);}
+}
+</style>
+</head>
+<body>
+<div class="scene">
+  <div class="monitor" id="monitor">
+    <div class="screen">
+      <div class="app" id="app">
+        <div class="topbar">
+          <div class="crumb"><span>Workspace</span> › <b>Academic Loop</b></div>
+          <div class="pill" id="pill">0 tasks</div>
+        </div>
+
+        <aside class="sidebar">
+          <div class="sb-sec">PAGES</div>
+          <div class="sb-item"><span class="dot"></span>Project Archive</div>
+          <div class="sb-item"><span class="dot"></span>Research Notes</div>
+          <div class="sb-item active"><span class="dot"></span>Academic Loop</div>
+          <div class="sb-sec" style="margin-top:16px;">TAGS</div>
+          <div class="sb-item"><span class="dot" style="background:#c7e3ff"></span>Editorial</div>
+          <div class="sb-item"><span class="dot" style="background:#c8f5e5"></span>Motion</div>
+          <div class="sb-item"><span class="dot" style="background:#ffe1c7"></span>Web</div>
+          <div class="sb-item"><span class="dot" style="background:#fde68a"></span>Branding</div>
+          <div class="sb-item"><span class="dot" style="background:#fca5a5"></span>Print</div>
+        </aside>
+
+        <main class="page">
+          <div class="page-inner">
+            <div class="title">📄 오늘도 과제 중입니다</div>
+            <div class="caption">전원이 켜지면 과제가 자동으로 쌓입니다. (클릭하면 삭제)</div>
+            <div id="tasks" class="tasks"></div>
+          </div>
+        </main>
+      </div>
+
+      <!-- 시험기간 팝업 -->
+      <div class="exam-popup hidden" id="examPopup">
+        <div class="exam-card"><h2>시험기간!!</h2><p>포트폴리오, 중간, 기말 전부 몰려있다…</p></div>
+      </div>
+
+      <!-- FAIL (prettified) -->
+      <div class="grade hidden" id="gradeFail">
+        <div class="card">
+          <div class="bigF">F</div>
+          <h3>과제의 무게에 눌려버렸습니다.</h3>
+          <p>잠시 쉬었다가 다시 도전해보세요.</p>
+          <button class="btn" id="retryBtn">다시 시도</button>
+        </div>
+      </div>
+
+      <!-- SUCCESS (prettified) -->
+      <div class="success hidden" id="gradeSuccess">
+        <div class="card">
+          <div class="bigS">SUCCESS</div>
+          <h3>드디어 모든 걸 해냈습니다!</h3>
+          <p>과제는 사라지고, 커피 향만 남았다 ☕️</p>
+          <button class="btn" id="replayBtn">다시 플레이</button>
+        </div>
+      </div>
+
+      <!-- 전원 오버레이 -->
+      <div class="power-overlay" id="powerOverlay">
+        <h2>모니터가 꺼져 있습니다</h2>
+        <p>버튼을 누르면 전원이 켜지고, 과제가 자동으로 늘어납니다.</p>
+        <button class="btn" id="powerBtn">과제 시작하기</button>
+      </div>
+    </div>
+    <div class="led" id="led"></div>
+    <div class="stand"></div>
+  </div>
+</div>
+
+<script>
+/* ===== Data (시디과 느낌 과제/메타 확장) ===== */
+const TITLES=[
+"포스터 수정","모션그래픽 리마스터","북커버 목업 정리","폰트 커스텀","UX 리서치 PPT 수정","전시 패널 출력",
+"웹 인터랙션 디버깅","포트폴리오 피드백 반영","CI/BI 리뉴얼","시각디자인 이론 요약","북디자인 인쇄 전 수정",
+"모션그래픽 렌더링","포스터 A1 리사이즈","웹 시연 영상 편집","프로토타입 링크 수정","사진 후보정",
+"조형 실기 과제","타이포 시안 리디자인","그래픽 툴 정리","PDF 내보내기",
+"레이아웃 그리드 재설정","컬러 팔레트 재정의","마이크로 인터랙션 조정","스타일가이드 정리",
+"전시 안내 리플렛 제작","도슨트 카드 디자인","포스터 시안 3안 비교","비평 준비 정리",
+"컴포넌트 네이밍 정리","웹 반응형 브레이크포인트 조정","앱 아이콘 내보내기","포트폴리오 표지 재작업"
+];
+const META=[
+"교수님 피드백 반영","인쇄 전 수정","시연용 버전","비평 대비","PPT용","파일 네이밍 통일",
+"마감 직전 수정","팀원 검토 필요","최종본 후보","타이포 세부 조정","이미지 자간/행간 정리"
+];
+const rand=a=>a[Math.floor(Math.random()*a.length)];
+
+/* ===== Elements ===== */
+const monitor=document.getElementById('monitor');
+const app=document.getElementById('app');
+const tasks=document.getElementById('tasks');
+const pill=document.getElementById('pill');
+const powerBtn=document.getElementById('powerBtn');
+const powerOverlay=document.getElementById('powerOverlay');
+const examPopup=document.getElementById('examPopup');
+const gradeFail=document.getElementById('gradeFail');
+const gradeSuccess=document.getElementById('gradeSuccess');
+const retryBtn=document.getElementById('retryBtn');
+const replayBtn=document.getElementById('replayBtn');
+
+/* ===== State & Config ===== */
+let taskCount=0, deletedTotal=0, timer=null, started=false;
+let examStartAt=0, examEndAt=0;
+
+const FAIL_THRESHOLD=22;         // 동시 과제 22개 → F
+const SUCCESS_CLEAR_TARGET=45;   // 누적 삭제 45개 → SUCCESS
+const BASE_START_MS=450;         // 기본 시작 간격
+const MIN_MS=150;                // 일반 최소 간격
+const EXAM_START_DELAY_MS=8000;  // 전원 후 8초 뒤 시험기간 시작
+const EXAM_DURATION_MS=5000;     // 시험기간 5초 유지
+const EXAM_RATE_MS=180;          // 시험기간 속도(플레이 가능)
+
+/* ===== Core ===== */
+function updatePill(){
+  pill.textContent=`${taskCount} tasks`;
+  if(taskCount>=FAIL_THRESHOLD) triggerFail();
+  if(deletedTotal>=SUCCESS_CLEAR_TARGET) triggerSuccess();
+}
+function addTask(){
+  const el=document.createElement('div');
+  el.className='todo';
+  el.innerHTML=`<div class="text">${rand(TITLES)}</div><div class="meta">${rand(META)}</div>`;
+  tasks.appendChild(el);
+  taskCount++; updatePill();
+}
+function interval(){
+  const now=Date.now();
+  if(now>=examStartAt && now<examEndAt) return EXAM_RATE_MS;
+  const p=Math.min(taskCount/FAIL_THRESHOLD,1);
+  return Math.max(MIN_MS,BASE_START_MS*(1-p)**2+MIN_MS);
+}
+function loop(){addTask();timer=setTimeout(loop,interval());}
+function stopLoop(){if(timer)clearTimeout(timer);}
+function startLoop(){stopLoop();timer=setTimeout(loop,BASE_START_MS);}
+
+/* ===== Interactions ===== */
+tasks.addEventListener('click',e=>{
+  const item=e.target.closest('.todo');
+  if(!item)return;
+  item.classList.add('vanish');
+  setTimeout(()=>{item.remove();taskCount--;deletedTotal++;updatePill();},200);
+});
+
+/* ===== Result states ===== */
+function triggerFail(){stopLoop();gradeFail.classList.remove('hidden');}
+function triggerSuccess(){stopLoop();gradeSuccess.classList.remove('hidden');}
+function softReset(){
+  stopLoop();tasks.innerHTML='';taskCount=0;deletedTotal=0;
+  gradeFail.classList.add('hidden');gradeSuccess.classList.add('hidden');
+  app.classList.remove('dark');updatePill();startLoop();scheduleExam();
+}
+retryBtn.onclick=replayBtn.onclick=softReset;
+
+/* ===== Exam (popup + dark mode) ===== */
+function scheduleExam(){
+  setTimeout(()=>{
+    examPopup.classList.remove('hidden');      // 팝업 표시
+    setTimeout(()=>{
+      examPopup.classList.add('hidden');       // 팝업 닫고
+      app.classList.add('dark');               // 다크모드 진입
+      examStartAt=Date.now();                  // 속도 가속 시작
+      examEndAt=examStartAt+EXAM_DURATION_MS;
+      setTimeout(()=>app.classList.remove('dark'),EXAM_DURATION_MS); // 라이트 복귀
+    },1000);
+  },EXAM_START_DELAY_MS);
+}
+
+/* ===== Power on ===== */
+function powerOn(){
+  if(started)return; started=true;
+  monitor.classList.add('on');
+  powerOverlay.classList.add('hidden');
+  startLoop(); scheduleExam();
+}
+powerBtn.onclick=powerOn;
+
+/* init */
+pill.textContent='0 tasks';
+</script>
+</body>
+</html>
